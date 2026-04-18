@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the FarmTrack system.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the user" },
+        "email": { "type": "string", "format": "email", "description": "Email address" },
+        "role": { "type": "string", "enum": ["Admin", "Owner", "Farmer", "Worker"], "description": "User role" },
+        "avatar": { "type": "string", "description": "URL to avatar image" }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Crop": {
+      "title": "Crop",
+      "description": "A crop being monitored on the farm.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "variety": { "type": "string" },
+        "plantedDate": { "type": "string", "format": "date" },
+        "expectedHarvestDate": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["Seedling", "Vegetative", "Flowering", "Maturity", "Harvested", "Failed"] },
+        "health": { "type": "number" },
+        "area": { "type": "string" },
+        "notes": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["name", "variety", "plantedDate", "status", "health", "area"]
+    },
+    "Harvest": {
+      "title": "Harvest",
+      "description": "A record of a completed harvest.",
+      "type": "object",
+      "properties": {
+        "cropId": { "type": "string" },
+        "cropName": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "quality": { "type": "string", "enum": ["Grade A", "Grade B", "Grade C"] },
+        "revenue": { "type": "number" },
+        "buyer": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["cropId", "cropName", "date", "quantity", "unit", "quality", "revenue"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "A farm activity log entry.",
+      "type": "object",
+      "properties": {
+        "cropId": { "type": "string" },
+        "type": { "type": "string", "enum": ["Watering", "Fertilizing", "Spraying", "Weeding", "Harvesting", "Other"] },
+        "date": { "type": "string", "format": "date" },
+        "description": { "type": "string" },
+        "cost": { "type": "number" },
+        "workerId": { "type": "string" },
+        "workerName": { "type": "string" }
+      },
+      "required": ["type", "date", "description", "cost", "workerId", "workerName"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/crops/{cropId}": {
+      "schema": "Crop",
+      "description": "Crop monitoring documents"
+    },
+    "/harvests/{harvestId}": {
+      "schema": "Harvest",
+      "description": "Harvest record documents"
+    },
+    "/activities/{activityId}": {
+      "schema": "Activity",
+      "description": "Farm activity log documents"
+    }
+  }
+}

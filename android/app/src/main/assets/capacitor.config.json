@@ -1,0 +1,9 @@
+{
+	"appId": "com.farmtrack.app",
+	"appName": "FarmTrack",
+	"webDir": "dist",
+	"bundledWebRuntime": false,
+	"server": {
+		"androidScheme": "https"
+	}
+}

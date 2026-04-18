@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - role: string (required, enum: Admin, Owner, Farmer, Worker)
+    //   - avatar: string (optional)
+    //
+    // Collection: crops
+    // Document ID: {cropId}
+    // Fields:
+    //   - name: string (required)
+    //   - variety: string (required)
+    //   - plantedDate: string (required, ISO 8601)
+    //   - expectedHarvestDate: string (optional, ISO 8601)
+    //   - status: string (required, enum: Seedling, Vegetative, Flowering, Maturity, Harvested, Failed)
+    //   - health: number (required, 0-100)
+    //   - area: string (required)
+    //   - notes: string (optional)
+    //   - photos: list (optional, strings)
+    //
+    // Collection: harvests
+    // Document ID: {harvestId}
+    // Fields:
+    //   - cropId: string (required)
+    //   - cropName: string (required)
+    //   - date: string (required, ISO 8601)
+    //   - quantity: number (required, positive)
+    //   - unit: string (required)
+    //   - quality: string (required, enum: Grade A, Grade B, Grade C)
+    //   - revenue: number (required, positive)
+    //   - buyer: string (optional)
+    //   - notes: string (optional)
+    //
+    // Collection: activities
+    // Document ID: {activityId}
+    // Fields:
+    //   - cropId: string (optional)
+    //   - type: string (required, enum: Watering, Fertilizing, Spraying, Weeding, Harvesting, Other)
+    //   - date: string (required, ISO 8601)
+    //   - description: string (required)
+    //   - cost: number (required, non-negative)
+    //   - workerId: string (required)
+    //   - workerName: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin' ||
+          (request.auth.token.email == "edneil.dg@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isStaff() {
+      let role = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+      return isAuthenticated() && (role == 'Admin' || role == 'Owner' || role == 'Farmer');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}.*");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['Admin', 'Owner', 'Farmer', 'Worker'] &&
+             (!('avatar' in data) || (data.avatar is string && data.avatar.size() < 500));
+    }
+
+    function isValidCrop(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.variety is string && data.variety.size() < 100 &&
+             isValidDateString(data.plantedDate) &&
+             data.status in ['Seedling', 'Vegetative', 'Flowering', 'Maturity', 'Harvested', 'Failed'] &&
+             data.health is number && data.health >= 0 && data.health <= 100 &&
+             data.area is string && data.area.size() < 100;
+    }
+
+    function isValidHarvest(data) {
+      return data.cropId is string &&
+             data.cropName is string &&
+             isValidDateString(data.date) &&
+             data.quantity is number && data.quantity > 0 &&
+             data.unit is string &&
+             data.quality in ['Grade A', 'Grade B', 'Grade C'] &&
+             data.revenue is number && data.revenue >= 0;
+    }
+
+    function isValidActivity(data) {
+      return data.type in ['Watering', 'Fertilizing', 'Spraying', 'Weeding', 'Harvesting', 'Other'] &&
+             isValidDateString(data.date) &&
+             data.description is string && data.description.size() < 500 &&
+             data.cost is number && data.cost >= 0 &&
+             data.workerId is string &&
+             data.workerName is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (isOwner(userId) || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /crops/{cropId} {
+      allow read: if isAuthenticated();
+      allow create: if isStaff() && isValidCrop(request.resource.data);
+      allow update: if isStaff() && isValidCrop(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /harvests/{harvestId} {
+      allow read: if isAuthenticated();
+      allow create: if isStaff() && isValidHarvest(request.resource.data);
+      allow update: if isStaff() && isValidHarvest(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /activities/{activityId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidActivity(request.resource.data);
+      allow update: if isAuthenticated() && isValidActivity(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}

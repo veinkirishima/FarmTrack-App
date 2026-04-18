@@ -1,0 +1,8 @@
+{
+  "name": "FarmTrack",
+  "description": "An Android-based Crop & Harvest Monitoring System with Basic Data Analytics for small-scale farmers.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}
